@@ -122,6 +122,11 @@ export const withImage = (content: PackContent, shortcode: string, image: PackIm
   images: { ...content.images, [shortcode]: image },
 });
 
+export type NamedImage = { shortcode: string; image: PackImage };
+
+export const withImages = (content: PackContent, images: NamedImage[]): PackContent =>
+  images.reduce((c, { shortcode, image }) => withImage(c, shortcode, image), content);
+
 export const withoutImage = (content: PackContent, shortcode: string): PackContent => {
   const images = { ...content.images };
   delete images[shortcode];

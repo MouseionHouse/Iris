@@ -248,3 +248,96 @@ export const BoardMenu = style({
   overflowY: 'auto',
   padding: config.space.S100,
 });
+
+/**
+ * Add emoji panel
+ */
+
+export const AddEmojiDropZone = style([
+  DefaultReset,
+  FocusOutline,
+  {
+    width: '100%',
+    minHeight: toRem(120),
+    padding: config.space.S300,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: config.space.S200,
+    textAlign: 'center',
+    borderRadius: config.radii.R400,
+    border: `${config.borderWidth.B400} dashed ${color.SurfaceVariant.ContainerLine}`,
+    backgroundColor: color.SurfaceVariant.Container,
+    color: color.SurfaceVariant.OnContainer,
+    cursor: 'pointer',
+    selectors: {
+      '&:hover': { backgroundColor: color.SurfaceVariant.ContainerHover },
+      '[data-drop-over] &': { borderColor: color.Primary.Main },
+    },
+  },
+]);
+
+export const AddEmojiTile = style({
+  width: toRem(64),
+  height: toRem(64),
+  flexShrink: 0,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderRadius: config.radii.R400,
+  backgroundColor: color.SurfaceVariant.Container,
+  selectors: {
+    '[data-drop-over] &': {
+      boxShadow: `0 0 0 ${config.borderWidth.B400} ${color.Primary.Main}`,
+    },
+  },
+});
+
+export const AddEmojiTileImg = style([
+  DefaultReset,
+  {
+    width: toRem(48),
+    height: toRem(48),
+    objectFit: 'contain',
+  },
+]);
+
+export const AddEmojiPreview = style({
+  padding: config.space.S300,
+  borderRadius: config.radii.R400,
+  backgroundColor: color.Background.Container,
+  color: color.Background.OnContainer,
+  border: `${config.borderWidth.B300} solid ${color.Background.ContainerLine}`,
+});
+
+export const AddEmojiTarget = style([
+  DefaultReset,
+  FocusOutline,
+  {
+    width: '100%',
+    minHeight: toRem(48),
+    padding: `${config.space.S200} ${config.space.S300}`,
+    display: 'flex',
+    alignItems: 'center',
+    gap: config.space.S300,
+    textAlign: 'left',
+    borderRadius: config.radii.R300,
+    backgroundColor: color.Surface.Container,
+    color: color.Surface.OnContainer,
+    cursor: 'pointer',
+    selectors: {
+      '&:hover': { backgroundColor: color.Surface.ContainerHover },
+      '&[aria-checked=true]': {
+        backgroundColor: color.Primary.Container,
+        color: color.Primary.OnContainer,
+      },
+      '&:disabled': { cursor: 'default', opacity: 0.6 },
+    },
+  },
+]);
+
+export const AddEmojiTargetText = style({
+  minWidth: 0,
+  overflowWrap: 'anywhere',
+});

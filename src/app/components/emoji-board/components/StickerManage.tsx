@@ -69,7 +69,7 @@ export const canEditRoomPacks = (mx: Client, roomId: string): boolean => {
   );
 };
 
-const errorMessage = (err: unknown): string =>
+export const errorMessage = (err: unknown): string =>
   err instanceof Error && err.message ? err.message : 'Something went wrong';
 
 /**
@@ -566,31 +566,60 @@ type BoardPanelProps = {
   title: string;
   onBack: () => void;
   backDisabled?: boolean;
+  /** The back arrow's label. */
+  backLabel?: string;
+  /** Show the title as a heading rather than beside the arrow as a label. */
+  heading?: boolean;
+  /** Pinned under the scrolling content, for the panel's primary button. */
+  footer?: ReactNode;
   children: ReactNode;
 };
 /**
- * Takes the place of the sticker grid, like the add-to-pack view.
+ * Takes the place of the board's grid, like the add-to-pack view.
  */
-export function BoardPanel({ title, onBack, backDisabled, children }: BoardPanelProps) {
+export function BoardPanel({
+  title,
+  onBack,
+  backDisabled,
+  backLabel = 'Back',
+  heading,
+  footer,
+  children,
+}: BoardPanelProps) {
   return (
-    <Box grow="Yes" direction="Column">
+    <Box grow="Yes" direction="Column" style={{ minHeight: 0 }}>
       <Box alignItems="Center" gap="200" style={{ padding: config.space.S200 }} shrink="No">
         <IconButton
           size="300"
           radii="300"
           onClick={onBack}
           disabled={backDisabled}
-          aria-label="Back"
+          aria-label={backLabel}
         >
           <Icon size="100" src={Icons.ArrowLeft} />
         </IconButton>
-        <Text size="T300">{title}</Text>
+        {heading ? (
+          <Text as="h2" size="H5">
+            {title}
+          </Text>
+        ) : (
+          <Text size="T300">{title}</Text>
+        )}
       </Box>
       <Scroll size="400" hideTrack>
         <Box direction="Column" gap="200" style={{ padding: config.space.S200 }}>
           {children}
         </Box>
       </Scroll>
+      {footer && (
+        <Box
+          direction="Column"
+          shrink="No"
+          style={{ padding: config.space.S300, paddingTop: config.space.S200 }}
+        >
+          {footer}
+        </Box>
+      )}
     </Box>
   );
 }

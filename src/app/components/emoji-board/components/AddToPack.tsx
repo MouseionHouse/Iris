@@ -7,7 +7,6 @@ import {
   IconButton,
   Icons,
   Input,
-  Scroll,
   Spinner,
   Text,
   color,
@@ -22,7 +21,7 @@ import {
   PackImage,
   shortcodeError,
   updatePack,
-  withImage,
+  withImages,
 } from '../../../plugins/custom-emoji';
 import { useMatrixClient } from '../../../hooks/useMatrixClient';
 import { useFilePicker } from '../../../hooks/useFilePicker';
@@ -35,6 +34,7 @@ import { getImageInfo, TUploadContent } from '../../../utils/matrix';
 import { getImageFileUrl, loadImageElement } from '../../../utils/dom';
 import { replaceSpaceWithDash } from '../../../utils/common';
 import { getFileNameWithoutExt } from '../../../utils/mimeTypes';
+import { BoardPanel } from './StickerManage';
 
 type UploadEntry = {
   id: number;
@@ -110,9 +110,7 @@ export function AddToPack({ packs, initialPackKey, onDone, onCancel }: AddToPack
       const ready = entries.flatMap((e) =>
         e.image ? [{ shortcode: normalizeShortcode(e.name), image: e.image }] : []
       );
-      await updatePack(mx, pack.address, (content) =>
-        ready.reduce((c, { shortcode, image }) => withImage(c, shortcode, image), content)
-      );
+      await updatePack(mx, pack.address, (content) => withImages(content, ready));
       onDone(ready.length, pack);
     }, [mx, pack, entries, onDone])
   );
@@ -263,24 +261,8 @@ export function AddToPack({ packs, initialPackKey, onDone, onCancel }: AddToPack
   };
 
   return (
-    <Box grow="Yes" direction="Column">
-      <Box alignItems="Center" gap="200" style={{ padding: config.space.S200 }} shrink="No">
-        <IconButton
-          size="300"
-          radii="300"
-          onClick={onCancel}
-          disabled={committing}
-          aria-label="Cancel"
-        >
-          <Icon size="100" src={Icons.ArrowLeft} />
-        </IconButton>
-        <Text size="T300">Cancel</Text>
-      </Box>
-      <Scroll size="400" hideTrack>
-        <Box direction="Column" style={{ padding: config.space.S200 }}>
-          {renderBody()}
-        </Box>
-      </Scroll>
-    </Box>
+    <BoardPanel title="Cancel" backLabel="Cancel" onBack={onCancel} backDisabled={committing}>
+      {renderBody()}
+    </BoardPanel>
   );
 }

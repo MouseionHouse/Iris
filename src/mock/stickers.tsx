@@ -2,7 +2,7 @@
 // in-memory client: edits commit to it and come back through the same subscriptions the app
 // uses. Open /mock-stickers.html on the vite dev server; append ?dark for the dark theme.
 // Not part of the app build.
-import React, { ComponentProps, useState } from 'react';
+import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/inter/variable.css';
 import 'folds/dist/style.css';
@@ -14,31 +14,9 @@ import { MatrixClientProvider } from '../app/hooks/useMatrixClient';
 import { SpecVersionsProvider } from '../app/hooks/useSpecVersions';
 import { MediaConfigProvider } from '../app/hooks/useMediaConfig';
 import { EmojiBoard, EmojiBoardTab } from '../app/components/emoji-board';
-
-type Client = ComponentProps<typeof MatrixClientProvider>['value'];
-type Content = Record<string, unknown>;
-type Listener = (...args: unknown[]) => void;
+import { createPackClient } from './packClient';
 
 const MY_ID = '@hector:example.org';
-const ACCOUNT_DATA_EVENT = 'accountData';
-const ROOM_STATE_EVENT = 'RoomState.events';
-
-let eventCount = 0;
-const mockEvent = (type: string, content: Content, roomId?: string, stateKey?: string) => {
-  eventCount += 1;
-  const id = `$mock${eventCount}`;
-  return {
-    event: { sender: '@admin:example.org', type, content, state_key: stateKey },
-    getId: () => id,
-    getType: () => type,
-    getContent: () => content,
-    getRoomId: () => roomId,
-    getStateKey: () => stateKey,
-    getSender: () => '@admin:example.org',
-    getTs: () => Date.now(),
-  };
-};
-type MockEvent = ReturnType<typeof mockEvent>;
 
 const COLORS = ['#7BC86C', '#F5B445', '#E86A92', '#6CA6E8', '#A98BE8', '#4CC3B5', '#E8865A'];
 const stickerSvg = (name: string) => {
@@ -60,128 +38,47 @@ const images = (names: string[]) =>
     ])
   );
 
-type MockRoom = {
-  roomId: string;
-  name: string;
-  space?: boolean;
-  myPower: number;
-  state: Map<string, Map<string, MockEvent>>;
-};
-const rooms: MockRoom[] = [
-  { roomId: '!house:mock', name: 'Household', myPower: 100, state: new Map() },
-  { roomId: '!space:mock', name: 'Mouseion', space: true, myPower: 0, state: new Map() },
-  { roomId: '!books:mock', name: 'Book club', myPower: 100, state: new Map() },
-  { roomId: '!garden:mock', name: 'Garden plans', myPower: 0, state: new Map() },
-];
-const setState = (room: MockRoom, type: string, stateKey: string, content: Content) => {
-  const ev = mockEvent(type, content, room.roomId, stateKey);
-  const byKey = room.state.get(type) ?? new Map<string, MockEvent>();
-  const prev = byKey.get(stateKey) ?? null;
-  byKey.set(stateKey, ev);
-  room.state.set(type, byKey);
-  return { ev, prev };
-};
-rooms.forEach((room) => {
-  setState(room, 'm.room.create', '', { room_version: '10' });
-  setState(room, 'm.room.power_levels', '', {
-    users: { [MY_ID]: room.myPower },
-    state_default: 50,
-  });
-});
-setState(rooms[0], 'im.ponies.room_emotes', 'house', {
-  pack: { display_name: 'House stickers', usage: ['sticker'] },
-  images: images(['cat-wave', 'frog', 'thumbs-up', 'dinner', 'sleepy']),
-});
-setState(rooms[1], 'im.ponies.room_emotes', 'official', {
-  pack: { display_name: 'Mouseion Official', usage: ['sticker'] },
-  images: images(['mouse-hi', 'mouse-cheese', 'mouse-sleep']),
-});
+const params = new URLSearchParams(window.location.search);
 
-const accountData = new Map<string, MockEvent>();
-accountData.set(
-  'im.ponies.user_emotes',
-  mockEvent('im.ponies.user_emotes', {
+const { mx, roomsById } = createPackClient({
+  userId: MY_ID,
+  uploadMs: Number(params.get('uploadMs') ?? 1200),
+  failWrites: params.has('failWrites'),
+  imageUrl: stickerSvg,
+  rooms: [
+    {
+      roomId: '!house:mock',
+      name: 'Household',
+      myPower: 100,
+      packs: {
+        house: {
+          pack: { display_name: 'House stickers', usage: ['sticker'] },
+          images: images(['cat-wave', 'frog', 'thumbs-up', 'dinner', 'sleepy']),
+        },
+      },
+    },
+    {
+      roomId: '!space:mock',
+      name: 'Mouseion',
+      space: true,
+      myPower: 0,
+      packs: {
+        official: {
+          pack: { display_name: 'Mouseion Official', usage: ['sticker'] },
+          images: images(['mouse-hi', 'mouse-cheese', 'mouse-sleep']),
+        },
+      },
+    },
+    { roomId: '!books:mock', name: 'Book club', myPower: 100 },
+    { roomId: '!garden:mock', name: 'Garden plans', myPower: 0 },
+  ],
+  userPack: {
     pack: { usage: ['sticker'] },
     images: images(['frog', 'coffee', 'heart', 'party']),
-  })
-);
-
-const listeners = new Map<string, Set<Listener>>();
-const emit = (name: string, ...args: unknown[]) =>
-  listeners.get(name)?.forEach((listener) => listener(...args));
-
-const params = new URLSearchParams(window.location.search);
-const uploadMs = Number(params.get('uploadMs') ?? 1200);
-const failWrites = params.has('failWrites');
-const later = (ms: number) =>
-  new Promise((resolve) => {
-    window.setTimeout(resolve, ms);
-  });
-
-const makeRoom = (room: MockRoom) => {
-  const state = {
-    getStateEvents: (type: string, stateKey?: string) => {
-      const byKey = room.state.get(type);
-      if (stateKey === undefined) return byKey ? Array.from(byKey.values()) : [];
-      return byKey?.get(stateKey) ?? null;
-    },
-  };
-  return {
-    roomId: room.roomId,
-    name: room.name,
-    getMyMembership: () => 'join',
-    isSpaceRoom: () => !!room.space,
-    getLiveTimeline: () => ({ getState: () => state }),
-    currentState: state,
-  };
-};
-const roomObjects = new Map(rooms.map((room) => [room.roomId, makeRoom(room)]));
-
-const mx = {
-  getUserId: () => MY_ID,
-  getSafeUserId: () => MY_ID,
-  getRoom: (roomId: string) => roomObjects.get(roomId) ?? null,
-  getRooms: () => Array.from(roomObjects.values()),
-  getAccountData: (type: string) => accountData.get(type),
-  setAccountData: async (type: string, content: Content) => {
-    await later(150);
-    if (failWrites) throw new Error('The server is unreachable');
-    const ev = mockEvent(type, content);
-    accountData.set(type, ev);
-    emit(ACCOUNT_DATA_EVENT, ev);
-    return {};
   },
-  sendStateEvent: async (roomId: string, type: string, content: Content, stateKey: string) => {
-    await later(150);
-    if (failWrites) throw new Error('The server is unreachable');
-    const room = rooms.find((r) => r.roomId === roomId);
-    if (!room) throw new Error('Unknown room');
-    const { ev, prev } = setState(room, type, stateKey, content);
-    emit(ROOM_STATE_EVENT, ev, roomObjects.get(roomId)?.currentState, prev);
-    return { event_id: ev.getId() };
-  },
-  uploadContent: async (file: File, opts?: { progressHandler?: Listener }) => {
-    const steps = 4;
-    for (let i = 1; i <= steps; i += 1) {
-      // eslint-disable-next-line no-await-in-loop
-      await later(uploadMs / steps);
-      opts?.progressHandler?.({ loaded: (file.size * i) / steps, total: file.size });
-    }
-    return { content_uri: `mxc://mock/${file.name.replace(/\.[^.]*$/, '')}` };
-  },
-  cancelUpload: () => undefined,
-  mxcUrlToHttp: (mxc: string) => stickerSvg(mxc.replace('mxc://mock/', '')),
-  on: (name: string, listener: Listener) => {
-    const set = listeners.get(name) ?? new Set<Listener>();
-    set.add(listener);
-    listeners.set(name, set);
-  },
-  removeListener: (name: string, listener: Listener) => {
-    listeners.get(name)?.delete(listener);
-  },
-} as unknown as Client;
+});
 
-const imagePackRooms = [roomObjects.get('!house:mock'), roomObjects.get('!space:mock')] as never[];
+const imagePackRooms = roomsById('!house:mock', '!space:mock');
 
 function MockStickers() {
   const [tab, setTab] = useState(EmojiBoardTab.Sticker);

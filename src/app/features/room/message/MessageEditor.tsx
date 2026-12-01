@@ -310,6 +310,7 @@ export const MessageEditor = as<'div', MessageEditorProps>(
                             returnFocusOnDeactivate={false}
                             onEmojiSelect={handleEmoticonSelect}
                             onCustomEmojiSelect={handleEmoticonSelect}
+                            allowAddEmoji
                             requestClose={() => {
                               setAnchor((v) => {
                                 if (v) {
