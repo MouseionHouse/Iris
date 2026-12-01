@@ -922,6 +922,7 @@ export const Message = as<'div', MessageProps>(
         imagePackRooms={imagePackRooms ?? []}
         returnFocusOnDeactivate={false}
         allowTextCustomEmoji
+        allowAddEmoji
         onEmojiSelect={(key) => {
           onReactionToggle(mEvent.getId()!, key);
           handleEmojiBoardClose();

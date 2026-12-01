@@ -8,3 +8,4 @@ export * from './Group';
 export * from './Layout';
 export * from './AddToPack';
 export * from './StickerManage';
+export * from './AddEmoji';

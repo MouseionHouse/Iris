@@ -40,6 +40,7 @@ import { useThrottle } from '../../hooks/useThrottle';
 import { addRecentEmoji } from '../../plugins/recent-emoji';
 import { useMediaAuthentication } from '../../hooks/useMediaAuthentication';
 import {
+  addEmojiTargets,
   getPackLabel,
   ImagePack,
   ImageUsage,
@@ -73,6 +74,7 @@ import {
   getEmojiItemInfo,
   EmojiGroup,
   EmojiBoardLayout,
+  AddEmoji,
   AddToPack,
   BoardAnchor,
   BoardBar,
@@ -400,12 +402,18 @@ type EmojiBoardProps = {
   onStickerSelect?: (mxc: string, shortcode: string, label: string) => void;
   allowTextCustomEmoji?: boolean;
   addToRecentEmoji?: boolean;
+  /** Offer "Add emoji" on the emoji tab. Only where custom emoji can be picked. */
+  allowAddEmoji?: boolean;
 };
 
 const LONG_PRESS_MS = 500;
+
+// arrow keys move the choice within a radio group, so the board's arrow navigation stands aside
+const radioGroupActive = (): boolean => !!document.activeElement?.closest('[role="radiogroup"]');
 const UNDO_TOAST_MS = 6000;
 
 type BoardPanel =
+  | { kind: 'addEmoji' }
   | { kind: 'add'; packKey: string }
   | { kind: 'newPack' }
   | { kind: 'deletePack'; packKey: string };
@@ -425,6 +433,7 @@ export function EmojiBoard({
   onStickerSelect,
   allowTextCustomEmoji,
   addToRecentEmoji = true,
+  allowAddEmoji,
 }: EmojiBoardProps) {
   const mx = useMatrixClient();
   const useAuthentication = useMediaAuthentication();
@@ -446,11 +455,25 @@ export function EmojiBoard({
     // roomsPowerLevels: recheck when power levels in this room or its spaces change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mx, userPack, roomPacks, globalPacks, roomsPowerLevels]);
+  const addEmojiPacks = useMemo(() => {
+    const [own, ...shared] = editablePacks;
+    return addEmojiTargets(
+      shared.map((pack) => ({
+        pack,
+        editable: true,
+        deleted: pack.deleted,
+        space: !!(pack.address && mx.getRoom(pack.address.roomId)?.isSpaceRoom()),
+        usage: pack.meta.usage,
+      })),
+      own
+    );
+  }, [mx, editablePacks]);
   const editableKeys = useMemo(() => new Set(editablePacks.map(packKey)), [editablePacks]);
   const boardRoomIds = useMemo(() => imagePackRooms.map((room) => room.roomId), [imagePackRooms]);
 
   const emojiTab = tab === EmojiBoardTab.Emoji;
   const stickerTab = tab === EmojiBoardTab.Sticker;
+  const canAddEmoji = emojiTab && !!allowAddEmoji && !!onCustomEmojiSelect;
   const usage = emojiTab ? ImageUsage.Emoticon : ImageUsage.Sticker;
 
   const [editMode, setEditMode] = useState(false);
@@ -460,6 +483,8 @@ export function EmojiBoard({
   const [renaming, setRenaming] = useState<StickerRef>();
   const [renamingPack, setRenamingPack] = useState<string>();
   const [toast, setToast] = useState<BoardToastData>();
+  // an emoji just added, to scroll its pack's group into view once it arrives
+  const [reveal, setReveal] = useState<StickerRef>();
 
   const previewAtom = useMemo(
     () => createPreviewDataAtom(emojiTab ? DefaultEmojiPreview : undefined),
@@ -817,6 +842,18 @@ export function EmojiBoard({
     }
   }, [tab, virtualizer, groups]);
 
+  // after the reset above, which also runs when the groups change
+  useEffect(() => {
+    if (!reveal || !emojiTab || panel) return;
+    const pack = imagePacks.find(
+      (p) => packKey(p) === reveal.packKey && p.images.collection.has(reveal.shortcode)
+    );
+    const index = pack ? groups.findIndex((group) => group.id === pack.id) : -1;
+    if (index < 0) return;
+    virtualizer.scrollToIndex(index, { align: 'start' });
+    setReveal(undefined);
+  }, [reveal, emojiTab, panel, imagePacks, groups, virtualizer]);
+
   const renderRenameBar = () => {
     if (!stickerTab) return null;
     const sticker = resolveSticker(renaming);
@@ -924,7 +961,20 @@ export function EmojiBoard({
   };
 
   const renderPanel = () => {
-    if (!stickerTab || !panel) return null;
+    if (canAddEmoji && panel?.kind === 'addEmoji') {
+      return (
+        <AddEmoji
+          packs={addEmojiPacks}
+          onDone={(shortcode, pack) => {
+            setPanel(undefined);
+            setReveal({ packKey: packKey(pack), shortcode });
+            showToast({ message: `Added :${shortcode}: to ${getPackLabel(mx, pack)}` });
+          }}
+          onCancel={() => setPanel(undefined)}
+        />
+      );
+    }
+    if (!stickerTab || !panel || panel.kind === 'addEmoji') return null;
     if (panel.kind === 'add') {
       return (
         <AddToPack
@@ -980,9 +1030,13 @@ export function EmojiBoard({
         clickOutsideDeactivates: true,
         allowOutsideClick: true,
         isKeyForward: (evt: KeyboardEvent) =>
-          !editableActiveElement() && isKeyHotkey(['arrowdown', 'arrowright'], evt),
+          !editableActiveElement() &&
+          !radioGroupActive() &&
+          isKeyHotkey(['arrowdown', 'arrowright'], evt),
         isKeyBackward: (evt: KeyboardEvent) =>
-          !editableActiveElement() && isKeyHotkey(['arrowup', 'arrowleft'], evt),
+          !editableActiveElement() &&
+          !radioGroupActive() &&
+          isKeyHotkey(['arrowup', 'arrowleft'], evt),
         escapeDeactivates: stopPropagation,
       }}
     >
@@ -1016,6 +1070,22 @@ export function EmojiBoard({
                   }}
                 >
                   <Icon size="200" src={Icons.Pencil} />
+                </IconButton>
+              )}
+              {canAddEmoji && (
+                <IconButton
+                  variant={panel?.kind === 'addEmoji' ? 'Primary' : 'SurfaceVariant'}
+                  size="400"
+                  radii="300"
+                  aria-label="Add emoji"
+                  title="Add emoji"
+                  aria-pressed={panel?.kind === 'addEmoji'}
+                  onClick={() => {
+                    closeAll();
+                    setPanel((p) => (p?.kind === 'addEmoji' ? undefined : { kind: 'addEmoji' }));
+                  }}
+                >
+                  <Icon size="200" src={Icons.SmilePlus} />
                 </IconButton>
               )}
             </Box>
@@ -1106,7 +1176,7 @@ export function EmojiBoard({
             </Box>
           </>
         )}
-        {stickerTab && toast && <BoardToast toast={toast} onDismiss={() => setToast(undefined)} />}
+        {toast && <BoardToast toast={toast} onDismiss={() => setToast(undefined)} />}
         {!panelView && <Preview previewAtom={previewAtom} />}
         {renderMenu()}
       </EmojiBoardLayout>

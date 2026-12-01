@@ -631,6 +631,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
                         returnFocusOnDeactivate={false}
                         onEmojiSelect={handleEmoticonSelect}
                         onCustomEmojiSelect={handleEmoticonSelect}
+                        allowAddEmoji
                         onStickerSelect={handleStickerSelect}
                         requestClose={() => {
                           setEmojiBoardTab((t) => {
