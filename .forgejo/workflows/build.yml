@@ -526,7 +526,9 @@ jobs:
       # The one `npm ci` + `vite build` of the run, in the image's builder stage.
       - name: Build the web image
         run: |
+          # The revision label names the commit for whatever deploys the image.
           docker buildx build --platform linux/amd64 --build-arg HUB_ORIGINS --build-arg HUB_PREVIEW_PATTERN \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --load --tag "$IMAGE:${GITHUB_SHA:0:7}" .
 
       # Gate before publishing: the exact image must serve the app shell and the frame-ancestors
