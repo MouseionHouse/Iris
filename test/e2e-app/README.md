@@ -81,3 +81,29 @@ It writes `<picture>-crop-<light|dark>.png` beside each, at the same device scal
 What is in the account is all in `showcase.mjs`: Hector and six friends from the Iliad, ten rooms and direct chats with their conversations, Home's sections (Starred, 📚 Clubs, 🌱 Neighbours), what Hector has read (so three rooms show unread counts, one with a mention), a draft, three scheduled messages and a sticker pack. The avatars, stickers and the picnic picture are drawn in code by `showcase-art.mjs`. Change the words there and run the sequence again.
 
 Time stands still in the pictures. The browser's clock is fixed at Friday 16 May 2031, 10:30 UTC, and the seed sends every message with its own timestamp through an application service `synapse.sh` registers (`?user_id=…&ts=…`), so the same run gives the same pictures. The date is in the future because the rooms' creation events carry the real time, and the messages must come after them. Scheduled messages wait on the server's real clock from when the seed ran, so the capture answers the app's list of them with each delay counted from the fixed clock instead.
+
+## Update card
+
+`update.mjs` checks the card that offers a reload when a newer Iris is deployed (#137), in the web image itself: nginx and its headers, and a `version.json` rewritten inside the running container, as a deploy would replace it. It needs the seed (Home lists the DM with bob) and Docker:
+
+```sh
+test/e2e-schedule/synapse.sh up
+node test/e2e-app/seed.mjs
+docker buildx build --build-arg IRIS_COMMIT=$(git rev-parse HEAD) --load -t iris-web-137:test .
+docker run -d --name iris-137-web -p 127.0.0.1:5194:80 iris-web-137:test
+CHROME=… node test/e2e-app/update.mjs <playwright-core dir> /tmp/iris-update-shots http://127.0.0.1:5194 iris-137-web
+docker rm -f iris-137-web
+```
+
+It takes about five minutes, most of it waiting out the once-a-minute limit on checks. Alice signs in on a wide screen (1400×900) and a phone (360×760, touch). It checks:
+
+- `version.json` is served with `Cache-Control: no-cache`, and the app asks for it past the browser's cache.
+- The page checks once on load. The same commit shows no card. Focus and visibility within a minute of that check send no request.
+- A minute later, `visibilitychange` checks, and a new commit shows the card: a live region, not focused, over the room list and inset from its edges. With a room open it is still over the list, clear of the composer.
+- Not now hides it and is kept in `localStorage`. It stays hidden through another check of the same commit and a reload. Another new commit shows it again.
+- An unreachable `version.json`, or one that is not JSON, shows no card. A Not now from over 24 hours ago shows it again.
+- Tab reaches Not now and Reload. Reload reloads the page.
+- With the page's clock run forward: no check before 30 minutes, and one at 30 minutes.
+- On the phone, Home shows the card, inset from the screen's edges. An open room, which takes the whole screen, does not.
+
+The first run keeps the image's own `version.json` as `version.json.orig` in the container, and the run puts it back at the end.

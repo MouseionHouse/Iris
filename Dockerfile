@@ -13,7 +13,10 @@ ENV NODE_OPTIONS=--max_old_space_size=4096
 # client may be framed by itself only. The web build and the nginx config get the same two.
 ARG HUB_ORIGINS=""
 ARG HUB_PREVIEW_PATTERN=""
-RUN VITE_HUB_ORIGINS="$HUB_ORIGINS" VITE_HUB_PREVIEW_PATTERN="$HUB_PREVIEW_PATTERN" npm run build \
+# The commit being built, for version.json and the app's reload offer: .git is not copied in
+# (.dockerignore). Empty: the build's commit is unknown, and the app never offers a reload.
+ARG IRIS_COMMIT=""
+RUN VITE_HUB_ORIGINS="$HUB_ORIGINS" VITE_HUB_PREVIEW_PATTERN="$HUB_PREVIEW_PATTERN" IRIS_COMMIT="$IRIS_COMMIT" npm run build \
   && node scripts/nginx-conf.js docker-nginx.conf nginx.conf
 
 

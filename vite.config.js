@@ -4,6 +4,7 @@ import { wasm } from '@rollup/plugin-wasm';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin';
 import { VitePWA } from 'vite-plugin-pwa';
+import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import buildConfig from './build.config.ts';
@@ -78,7 +79,44 @@ function serverMatrixSdkCryptoWasm(wasmFilePath) {
   };
 }
 
+// The commit this build is made from, for the reload offer (src/app/update, #137): IRIS_COMMIT
+// when set (the Docker build has no .git, so CI passes it as a build arg), else `git rev-parse
+// HEAD`. Neither: unknown, and the app never checks for a newer version.
+function buildCommit() {
+  const fromEnv = (process.env.IRIS_COMMIT ?? '').trim();
+  if (fromEnv) return fromEnv;
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return '';
+  }
+}
+const commit = buildCommit();
+
+// version.json beside index.html, `{"commit": "<full sha>"}`, which a running Iris compares with
+// its own commit. Not written when the commit is unknown.
+function versionFile() {
+  return {
+    name: 'iris-version-file',
+    apply: 'build',
+    generateBundle() {
+      if (!commit) return;
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: `${JSON.stringify({ commit })}\n`,
+      });
+    },
+  };
+}
+
 export default defineConfig({
+  define: {
+    'import.meta.env.VITE_IRIS_COMMIT': JSON.stringify(commit),
+  },
   appType: 'spa',
   publicDir: false,
   // The Android wrapper serves the bundle from the root of https://localhost/ as well, so the
@@ -95,6 +133,7 @@ export default defineConfig({
   plugins: [
     serverMatrixSdkCryptoWasm('/node_modules/.vite/deps/pkg/matrix_sdk_crypto_wasm_bg.wasm'),
     viteStaticCopy(copyFiles()),
+    versionFile(),
     vanillaExtractPlugin(),
     wasm(),
     react(),
