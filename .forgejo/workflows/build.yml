@@ -521,6 +521,7 @@ jobs:
       - name: Check types, lint and tests
         run: |
           docker buildx build --platform linux/amd64 --build-arg HUB_ORIGINS --build-arg HUB_PREVIEW_PATTERN \
+            --build-arg IRIS_COMMIT="$GITHUB_SHA" \
             --target check --progress plain .
 
       # The one `npm ci` + `vite build` of the run, in the image's builder stage.
@@ -528,6 +529,7 @@ jobs:
         run: |
           # The revision label names the commit for whatever deploys the image.
           docker buildx build --platform linux/amd64 --build-arg HUB_ORIGINS --build-arg HUB_PREVIEW_PATTERN \
+            --build-arg IRIS_COMMIT="$GITHUB_SHA" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --load --tag "$IMAGE:${GITHUB_SHA:0:7}" .
 
@@ -562,6 +564,7 @@ jobs:
         run: |
           set -euo pipefail
           docker buildx build --platform linux/amd64 --build-arg HUB_ORIGINS --build-arg HUB_PREVIEW_PATTERN \
+            --build-arg IRIS_COMMIT="$GITHUB_SHA" \
             --target android --output type=local,dest=android-inputs .
           test -f android-inputs/mobile/android/app/src/main/assets/public/index.html
           tar -czf android-inputs.tgz -C android-inputs .

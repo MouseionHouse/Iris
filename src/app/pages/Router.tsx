@@ -46,6 +46,7 @@ import {
   getSpaceLobbyPath,
 } from './pathUtils';
 import { ClientBindAtoms, ClientLayout, ClientRoot } from './client';
+import { UpdatePrompt } from '../update/UpdatePrompt';
 import { Home, HomeRouteRoomProvider, HomeSearch } from './client/home';
 import { Direct, DirectCreate, DirectRouteRoomProvider } from './client/direct';
 import { RouteSpaceProvider, Space, SpaceRouteRoomProvider, SpaceSearch } from './client/space';
@@ -158,6 +159,7 @@ export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize)
                             </MobileFriendlyBottomNav>
                           }
                           callStatus={<CallStatusRenderer />}
+                          update={<UpdatePrompt />}
                         >
                           <Outlet />
                         </ClientLayout>
