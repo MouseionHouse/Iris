@@ -9,7 +9,8 @@
 // window. ?dark and ?light override the system setting. ?sheet=create|row|section|places opens
 // a sheet from the start and ?filter=unreads|mentions sets the chip row, for a capture.
 // ?tab=direct|activity|search|you opens a tab, ?term= fills the search field, and ?inset=24
-// pretends the display has a gesture area that tall under the app.
+// pretends the display has a gesture area that tall under the app. ?update shows the card that
+// offers a reload when a newer Iris is deployed.
 // Not part of the app build.
 import React, { ReactNode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -52,6 +53,7 @@ import * as css from '../app/features/room-nav/touch.css';
 import { SETTINGS_MENU_ITEMS } from '../app/features/settings/menu';
 import { BottomNavAvatar, BottomNavBar, BottomNavItem } from '../app/pages/client/BottomNavBar';
 import { ActivitySwitch } from '../app/pages/client/inbox/ActivityTouch';
+import { UpdateCard, UpdateSlot } from '../app/update/UpdateCard';
 import {
   MessageSearchRow,
   SearchField,
@@ -478,6 +480,18 @@ const unreadOf = (convs: Conv[]) => {
 };
 
 // The app shell: a page above and the bottom bar below, as `ClientLayout` lays a phone out.
+/** ?update: the app's update card (#137) in its slot; Not now hides it, Reload reloads. */
+function MockUpdate() {
+  const [shown, setShown] = useState(true);
+  return (
+    <UpdateSlot layout="screen">
+      {shown && (
+        <UpdateCard onReload={() => window.location.reload()} onDismiss={() => setShown(false)} />
+      )}
+    </UpdateSlot>
+  );
+}
+
 function Shell({ children }: { children: ReactNode }) {
   const [tab, setTab] = useState<BottomNavTab>(initialTab);
   const item = (id: BottomNavTab) => ({ active: tab === id, onClick: () => setTab(id) });
@@ -493,12 +507,22 @@ function Shell({ children }: { children: ReactNode }) {
         color: color.Background.OnContainer,
       }}
     >
-      <div style={{ flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      {/* position: relative, as ClientLayout's page on a phone, for the update card's slot */}
+      <div
+        style={{
+          flexGrow: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          position: 'relative',
+        }}
+      >
         {tab === 'home' && children}
         {tab === 'direct' && <DirectTab />}
         {tab === 'activity' && <ActivityTab />}
         {tab === 'search' && <SearchTab />}
         {tab === 'you' && <YouTab />}
+        {params.has('update') && <MockUpdate />}
       </div>
       <BottomNavBar>
         <BottomNavItem label="Home" icon={Icons.Home} badge={unreadOf(CONVS)} {...item('home')} />

@@ -4,6 +4,8 @@ import { color, config, toRem } from 'folds';
 
 // The room list's width (PageNav, size 400): on a wide screen the card fits inside it.
 const ROOM_LIST_WIDTH = toRem(256);
+// The + button over a phone's list (features/room-nav/touch.css.ts, Fab).
+const FAB_SIZE = toRem(56);
 
 /*
  * Where the card floats, over the bottom of what is beside it. Its parent is `position:
@@ -26,9 +28,11 @@ export const UpdateSlot = recipe({
       column: {
         width: `calc(${ROOM_LIST_WIDTH} - 2 * ${config.space.S300})`,
       },
-      // the screen's width, inset
+      // the screen's width, inset, with the list's + button (TouchList's Fab: 56 px, S400 from
+      // the right and bottom) left clear beside it, so creating a chat stays one tap away
       screen: {
-        right: config.space.S300,
+        left: config.space.S400,
+        right: `calc(${config.space.S400} + ${FAB_SIZE} + ${config.space.S300})`,
       },
     },
   },

@@ -51,6 +51,8 @@ import { PageNav, PageNavContent, PageNavHeader } from '../app/components/page/P
 import { RoomNavCategoryButton } from '../app/features/room-nav/RoomNavCategoryButton';
 import { UnreadBadge, UnreadBadgeCenter } from '../app/components/unread-badge';
 import { ScreenSize, ScreenSizeProvider } from '../app/hooks/useScreenSize';
+import { ClientLayout } from '../app/pages/client/ClientLayout';
+import { UpdateCard, UpdateSlot } from '../app/update/UpdateCard';
 import {
   AvatarBase,
   MessageBase,
@@ -754,6 +756,22 @@ function Frame({
   );
 }
 
+// ?update: the app's update card (#137) in its slot, through the app's ClientLayout. Not now
+// hides it, Reload reloads. ?update&noroom: the same with no room open.
+const UPDATE = new URLSearchParams(window.location.search).has('update');
+const NO_ROOM = new URLSearchParams(window.location.search).has('noroom');
+
+function MockUpdate() {
+  const [shown, setShown] = useState(true);
+  return (
+    <UpdateSlot layout="column">
+      {shown && (
+        <UpdateCard onReload={() => window.location.reload()} onDismiss={() => setShown(false)} />
+      )}
+    </UpdateSlot>
+  );
+}
+
 function Desktop({ variant }: { variant: Variant }) {
   const [page, setPage] = useState<'home' | 'direct'>('home');
   // In "Cinny today", Andromache is only reachable from the Direct tab; the other variants select it on Home.
@@ -767,25 +785,42 @@ function Desktop({ variant }: { variant: Variant }) {
         width={1100}
         height={720}
       >
-        <SideNav variant={variant} page={page} onPage={setPage} />
-        <HomeNav variant={variant} page={page} selectedId={selectedId} />
-        {variant === 'c' && page === 'home' && (
+        {UPDATE ? (
+          <ClientLayout
+            nav={<SideNav variant={variant} page={page} onPage={setPage} />}
+            update={<MockUpdate />}
+          >
+            <HomeNav variant={variant} page={page} selectedId={NO_ROOM ? undefined : selectedId} />
+            {NO_ROOM ? (
+              <Box grow="Yes" style={{ backgroundColor: color.Surface.Container }} />
+            ) : (
+              <RoomView />
+            )}
+          </ClientLayout>
+        ) : (
+          <>
+            <SideNav variant={variant} page={page} onPage={setPage} />
+            <HomeNav variant={variant} page={page} selectedId={selectedId} />
+          </>
+        )}
+        {!UPDATE && variant === 'c' && page === 'home' && (
           <div style={{ position: 'absolute', left: 300, top: 318, zIndex: 2 }}>
             <SectionOptionsMenu />
           </div>
         )}
-        {selectedId ? (
-          <RoomView />
-        ) : (
-          <Box
-            grow="Yes"
-            alignItems="Center"
-            justifyContent="Center"
-            style={{ backgroundColor: color.Surface.Container }}
-          >
-            <Text priority="300">(no room open — Andromache is on the Direct tab)</Text>
-          </Box>
-        )}
+        {!UPDATE &&
+          (selectedId ? (
+            <RoomView />
+          ) : (
+            <Box
+              grow="Yes"
+              alignItems="Center"
+              justifyContent="Center"
+              style={{ backgroundColor: color.Surface.Container }}
+            >
+              <Text priority="300">(no room open — Andromache is on the Direct tab)</Text>
+            </Box>
+          ))}
       </Frame>
     </ScreenSizeProvider>
   );
